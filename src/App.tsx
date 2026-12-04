@@ -1,257 +1,213 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import './App.css';
 import { Composer } from './ui/Composer';
-import { Log } from './ui/Log';
+import { Log, type LogEntry } from './ui/Log';
+import { Board, type BoardMessage } from './ui/Board';
+import { OracleCard } from './ui/OracleCard';
 import { encode, decode, MAX_BODY } from './core/frame';
-import * as modem from './audio/modem';
 import { isDuplicate, type RecentMessage } from './core/duplicate';
+import * as modem from './audio/modem';
+import * as bell from './audio/bell';
+import * as voice from './speech/voice';
 
 type Status = 'silent' | 'listening' | 'speaking';
 
-interface LogEntry {
-  text: string;
-  direction: 'sent' | 'received';
-  time: Date;
-}
+const STATUS_LABEL: Record<Status, string> = {
+  silent: 'Silent',
+  listening: 'Listening…',
+  speaking: 'Speaking to the other side…',
+};
 
 function App() {
   const [status, setStatus] = useState<Status>('silent');
   const [log, setLog] = useState<LogEntry[]>([]);
   const [circleOpen, setCircleOpen] = useState(false);
   const [level, setLevel] = useState(0);
-  const [spiritsUncluar, setSpiritsUnclear] = useState(false);
-  const [lastReceivedText, setLastReceivedText] = useState<string | null>(null);
+  const [unclear, setUnclear] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  const [boardMessage, setBoardMessage] = useState<BoardMessage | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [oracleAwake, setOracleAwake] = useState(false);
 
-  const msgIdRef = useRef(0);
-  const modemInitialised = useRef(false);
-  const recentMessages = useRef<RecentMessage[]>([]);
-  const circleOpenRef = useRef(circleOpen); // FIX #6: Track circleOpen in a ref
+  const msgId = useRef(Math.floor(Math.random() * 1296));
+  const boardKey = useRef(0);
+  const recent = useRef<RecentMessage[]>([]);
+  const circleOpenRef = useRef(false);
+  const mutedRef = useRef(false);
 
-  // FIX #6: Keep ref in sync with state
-  useEffect(() => {
-    circleOpenRef.current = circleOpen;
-  }, [circleOpen]);
-
-  // Ensure modem is initialized (call once after user gesture)
-  const ensureModem = useCallback(async () => {
-    if (!modemInitialised.current) {
-      await modem.init();
-      modemInitialised.current = true;
-    }
+  /** Everything that needs a user gesture to make sound later. */
+  const prepareAudio = useCallback(async () => {
+    bell.prime();
+    voice.unlock();
+    await modem.init();
   }, []);
 
-  // Keep the recent message list pruned
-  function addToRecent(text: string) {
-    const now = new Date();
-    recentMessages.current = [
-      ...recentMessages.current.filter(
-        (m) => now.getTime() - m.time.getTime() <= 10_000
-      ),
-      { text, time: now },
-    ];
-  }
-
-  const handleLevel = useCallback((l: number) => {
-    // Amplify slightly for a nicer visual (clamp to 0-1)
-    setLevel(Math.min(l * 8, 1));
-  }, []);
+  const handleLevel = useCallback((l: number) => setLevel(Math.min(l * 8, 1)), []);
 
   const handleMessage = useCallback((raw: string) => {
     const decoded = decode(raw);
     if (!decoded) {
-      // Checksum fail
-      setSpiritsUnclear(true);
-      setTimeout(() => setSpiritsUnclear(false), 4000);
+      setUnclear(true);
+      window.setTimeout(() => setUnclear(false), 4000);
       return;
     }
-
     const { body } = decoded;
+    if (isDuplicate(body, recent.current)) return;
+    const now = new Date();
+    recent.current = [...recent.current.filter((m) => now.getTime() - m.time.getTime() <= 10_000), { text: body, time: now }];
 
-    // Duplicate filter: ignore if same body seen in last 10 s
-    if (isDuplicate(body, recentMessages.current)) {
-      return;
-    }
-    addToRecent(body);
-
-    setLastReceivedText(body);
-    setTimeout(() => setLastReceivedText(null), 8000);
-
-    setLog((prev) => [...prev, { text: body, direction: 'received', time: new Date() }]);
+    bell.ring();
+    setBoardMessage({ key: ++boardKey.current, text: body });
+    setLog((prev) => [...prev, { text: body, direction: 'received', time: now }]);
   }, []);
 
-  const handleError = useCallback((error: string) => {
+  const handleRevealed = useCallback((text: string) => {
+    if (!mutedRef.current) void voice.speak(text);
+  }, []);
+
+  const handleMicError = useCallback((error: string) => {
     setMicError(error);
-    setTimeout(() => setMicError(null), 6000);
+    circleOpenRef.current = false;
+    setCircleOpen(false);
+    setStatus('silent');
   }, []);
 
-  const handleOpenCircle = useCallback(async () => {
+  const openCircle = useCallback(async () => {
+    setMicError(null);
     try {
-      setMicError(null);
-      await ensureModem();
+      await prepareAudio();
+      circleOpenRef.current = true;
       setCircleOpen(true);
       setStatus('listening');
-      modem.listen({ onMessage: handleMessage, onLevel: handleLevel, onError: handleError });
+      modem.listen({ onMessage: handleMessage, onLevel: handleLevel, onError: handleMicError });
     } catch (err) {
-      console.error('Failed to open circle:', err);
-      setMicError('Failed to access microphone');
+      handleMicError(`The spirits cannot hear you: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [ensureModem, handleMessage, handleLevel, handleError]);
+  }, [prepareAudio, handleMessage, handleLevel, handleMicError]);
 
-  const handleCloseCircle = useCallback(() => {
+  const closeCircle = useCallback(() => {
     modem.stop();
+    circleOpenRef.current = false;
     setCircleOpen(false);
     setStatus('silent');
     setLevel(0);
   }, []);
 
-  const handleSummon = useCallback(
-    async (telegramText: string) => {
-      if (telegramText.length > MAX_BODY) {
-        // Should not reach here (Composer blocks it), but guard anyway
-        return;
-      }
-
+  const summon = useCallback(
+    async (body: string): Promise<boolean> => {
+      if (body.length === 0 || body.length > MAX_BODY) return false;
       try {
-        await ensureModem();
-        const id = msgIdRef.current;
-        msgIdRef.current = (msgIdRef.current + 1) % 1296;
-
-        const frame = encode(id, telegramText);
-
+        await prepareAudio();
+        msgId.current = (msgId.current + 1) % 1296;
         setStatus('speaking');
-        await modem.send(frame);
-
-        setLog((prev) => [
-          ...prev,
-          { text: telegramText, direction: 'sent', time: new Date() },
-        ]);
+        await modem.send(encode(msgId.current, body));
+        setLog((prev) => [...prev, { text: body, direction: 'sent', time: new Date() }]);
+        return true;
       } catch (err) {
-        console.error('Summon failed:', err);
+        setMicError(`The spirits would not speak: ${err instanceof Error ? err.message : String(err)}`);
+        return false;
       } finally {
-        // FIX #6: Use ref to get current circleOpen state (not stale closure)
         setStatus(circleOpenRef.current ? 'listening' : 'silent');
       }
     },
-    [ensureModem]
+    [prepareAudio],
   );
 
-  const statusLabel = {
-    silent: 'Silent',
-    listening: 'Listening…',
-    speaking: 'Speaking to the other side…',
-  }[status];
-
-  const statusClass = {
-    silent: 'status--silent',
-    listening: 'status--listening',
-    speaking: 'status--speaking',
-  }[status];
-
-  // Candle meter height: 10% base + up to 90% from level
-  const candleHeight = `${10 + level * 90}%`;
+  const toggleMute = () => {
+    const next = !muted;
+    mutedRef.current = next;
+    setMuted(next);
+    if (next) voice.silence();
+  };
 
   return (
     <main className="seance-root">
       <div className="candle-glow" aria-hidden="true" />
 
-      {/* Header */}
-      <header>
+      <header className="seance-header">
         <h1 className="seance-title">SÉANCE</h1>
         <p className="seance-subtitle">talk through the dead zone</p>
-        <div className={`status-badge ${statusClass}`} role="status" aria-live="polite">
-          {statusLabel}
+        <div className={`status-badge status--${status}`} role="status" aria-live="polite">
+          <span className="status-sigil" aria-hidden="true" />
+          {STATUS_LABEL[status]}
         </div>
       </header>
 
-      {/* Microphone error */}
+      <Board message={boardMessage} onRevealed={handleRevealed} />
+
+      {unclear && (
+        <div className="spirits-unclear" role="alert">
+          The spirits are unclear. Ask them to repeat.
+        </div>
+      )}
       {micError && (
-        <div className="mic-error" role="alert" aria-live="assertive">
+        <div className="mic-error" role="alert">
           {micError}
         </div>
       )}
 
-      {/* Received text banner */}
-      {lastReceivedText && (
-        <div className="received-banner" role="alert" aria-live="assertive">
-          <span className="received-banner__label">Received</span>
-          <span className="received-banner__text">{lastReceivedText}</span>
-        </div>
-      )}
-
-      {/* Spirits unclear message */}
-      {spiritsUncluar && (
-        <div className="spirits-unclear" role="alert" aria-live="polite">
-          The spirits are unclear. Ask them to repeat.
-        </div>
-      )}
-
-      {/* Composer */}
-      <Composer
-        onSummon={handleSummon}
-        disabled={status === 'speaking'}
-      />
-
-      {/* Circle controls */}
-      <section className="circle-section" aria-labelledby="circle-heading">
-        <h2 id="circle-heading" className="visually-hidden">
-          Listening Circle
-        </h2>
-
+      <section className="circle-section" aria-label="Listening circle">
         <button
           className={`btn-circle ${circleOpen ? 'btn-circle--open' : ''}`}
-          onClick={circleOpen ? handleCloseCircle : handleOpenCircle}
+          onClick={circleOpen ? closeCircle : openCircle}
           disabled={status === 'speaking'}
         >
           {circleOpen ? 'Close the circle' : 'Open the circle'}
         </button>
 
-        {circleOpen && (
-          <div className="candle-meter" aria-label={`Audio level: ${Math.round(level * 100)}%`}>
-            <div className="candle-meter__track">
-              <div
-                className="candle-meter__fill"
-                style={{ height: candleHeight }}
-                aria-hidden="true"
-              />
-            </div>
-            <span className="candle-meter__label">🕯</span>
-          </div>
-        )}
+        <div className={`candle ${circleOpen ? 'candle--lit' : ''}`} aria-label={`Sound level ${Math.round(level * 100)}%`} role="meter" aria-valuenow={Math.round(level * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <svg viewBox="0 0 40 90" aria-hidden="true">
+            <g className="candle-flame" style={{ transform: `scale(${circleOpen ? 0.55 + level * 1.1 : 0.0001})` }}>
+              <path d="M20 4 C 30 22 32 34 20 46 C 8 34 10 22 20 4 Z" className="candle-flame__outer" />
+              <path d="M20 22 C 25 31 25 38 20 44 C 15 38 15 31 20 22 Z" className="candle-flame__inner" />
+            </g>
+            <line x1="20" y1="46" x2="20" y2="52" className="candle-wick" />
+            <rect x="11" y="52" width="18" height="36" rx="2" className="candle-wax" />
+          </svg>
+        </div>
+
+        <button className="btn-mute" onClick={toggleMute} aria-pressed={muted}>
+          {muted ? '🔇 Voice off' : '🔊 Voice on'}
+        </button>
       </section>
 
-      {/* Message log */}
+      <Composer onSummon={summon} disabled={status === 'speaking'} oracleAwake={oracleAwake} />
+
+      <OracleCard awake={oracleAwake} onAwake={() => setOracleAwake(true)} />
+
       <Log entries={log} />
 
-      {/* How to test card */}
-      <section className="how-to-test" aria-labelledby="how-to-test-heading">
-        <h2 id="how-to-test-heading">🕯 How to test</h2>
+      <details className="how-to-test" open>
+        <summary>🕯 How to test</summary>
         <ul>
           <li>
-            Open this link on <strong>two devices</strong>, or in{' '}
-            <strong>two browser tabs</strong> on one laptop with speakers on.
+            Open this link on <strong>two devices</strong> (a phone and a laptop work well), or in <strong>two browser
+            tabs</strong> on one laptop with the speakers on.
           </li>
           <li>
-            Put one in <strong>"Open the circle"</strong> (listening mode).
+            On one, tap <strong>Open the circle</strong> and allow the microphone.
           </li>
           <li>
-            Type a message on the other and tap <strong>"Summon"</strong>.
+            On the other, type a message and tap <strong>Summon</strong>. Keep the devices within a metre, volume up.
           </li>
-          <li>Watch the message appear in the log on the receiving side.</li>
+          <li>The board spells the message out and a voice reads it aloud.</li>
+          <li>
+            After the first visit it works with <strong>no internet at all</strong>: try airplane mode.
+          </li>
         </ul>
-      </section>
+      </details>
 
       <footer>
         <p>
-          Built with sound, silence, and a little help from{' '}
-          <a
-            href="https://github.com/ggerganov/ggwave"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          Sound modem by{' '}
+          <a href="https://github.com/ggerganov/ggwave" target="_blank" rel="noopener noreferrer">
             ggwave
-          </a>
-          .
+          </a>{' '}
+          · oracle by{' '}
+          <a href="https://github.com/mlc-ai/web-llm" target="_blank" rel="noopener noreferrer">
+            WebLLM
+          </a>{' '}
+          · no servers, no accounts.
         </p>
       </footer>
     </main>

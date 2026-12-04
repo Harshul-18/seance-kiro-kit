@@ -1,4 +1,4 @@
-interface LogEntry {
+export interface LogEntry {
   text: string;
   direction: 'sent' | 'received';
   time: Date;

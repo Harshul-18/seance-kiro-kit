@@ -51,6 +51,9 @@ export async function init(): Promise<void> {
 
   // Create AudioContext (requires user gesture)
   audioContext = new AudioContext();
+  // Safari can start the context suspended even inside a tap; resume it now,
+  // while we are still in the user gesture.
+  void audioContext.resume();
 
   // Load ggwave WASM module
   ggwaveModule = await ggwaveFactory();
@@ -76,6 +79,8 @@ export async function send(text: string): Promise<void> {
   if (text.length > MAX_PAYLOAD) {
     throw new Error(`Message too long: ${text.length} > ${MAX_PAYLOAD}`);
   }
+
+  await audioContext.resume();
 
   // FIX #4: Save callbacks before stopping
   wasListeningBeforeSend = isListening;

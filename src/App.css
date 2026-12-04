@@ -14,10 +14,11 @@
   --parchment: #e8d5a3;
   --ember: #c8601a;
   --ember-glow: #f4a24a;
-  --text-muted: #8a7a60;
+  --text-muted: #a8977a;
   --success: #6dbf6d;
   --radius: 8px;
-  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-board: 'IM Fell English', Georgia, serif;
 }
 
 html {
@@ -54,9 +55,10 @@ body {
   align-items: center;
   gap: 2rem;
   padding: 3rem 1.5rem 2rem;
-  max-width: 640px;
+  max-width: 720px;
   width: 100%;
   overflow: hidden;
+  font-size: 1.1rem;
 }
 
 /* ===== Candle Glow ===== */
@@ -111,6 +113,7 @@ header {
 }
 
 .seance-title {
+  font-family: var(--font-board);
   font-size: clamp(2.5rem, 8vw, 4.5rem);
   font-weight: 400;
   letter-spacing: 0.3em;
@@ -577,4 +580,315 @@ footer a:hover {
   border: 1px dashed rgba(200, 96, 26, 0.6);
   border-radius: var(--radius);
   animation: fade-in 0.3s ease;
+}
+
+/* ===== Status sigil ===== */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-sigil {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+/* ===== Spirit board ===== */
+.board-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.board {
+  width: 100%;
+  border-radius: 28px;
+  box-shadow:
+    0 0 0 1px rgba(200, 96, 26, 0.25),
+    0 20px 60px rgba(0, 0, 0, 0.7),
+    0 0 80px rgba(200, 96, 26, 0.08);
+  transition: box-shadow 0.6s ease;
+}
+
+.board--spelling {
+  box-shadow:
+    0 0 0 1px rgba(244, 162, 74, 0.6),
+    0 20px 60px rgba(0, 0, 0, 0.7),
+    0 0 120px rgba(244, 162, 74, 0.25);
+}
+
+.board-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.board-border {
+  stroke: rgba(232, 213, 163, 0.35);
+  stroke-width: 2;
+  stroke-dasharray: 2 8;
+}
+
+.board-ornament {
+  fill: none;
+  stroke: rgba(232, 213, 163, 0.45);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.board-glyph {
+  font-family: var(--font-board);
+  fill: #d9c38f;
+  opacity: 0.82;
+  transition: fill 0.2s, opacity 0.2s;
+  user-select: none;
+}
+
+.board-glyph--lit {
+  fill: #fff1c9;
+  opacity: 1;
+}
+
+.planchette {
+  transition: transform 0.24s cubic-bezier(0.45, 0.05, 0.35, 1);
+}
+
+.planchette-body {
+  fill: rgba(232, 213, 163, 0.16);
+  stroke: rgba(232, 213, 163, 0.75);
+  stroke-width: 3;
+}
+
+.planchette-lens {
+  fill: rgba(255, 220, 150, 0.12);
+}
+
+.planchette-rim {
+  fill: none;
+  stroke: #f4a24a;
+  stroke-width: 4;
+}
+
+.board--spelling .planchette-rim {
+  filter: drop-shadow(0 0 6px #f4a24a);
+}
+
+.board-reveal {
+  min-height: 3.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.board-reveal__text {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  font-size: clamp(1.4rem, 5vw, 2.1rem);
+  letter-spacing: 0.08em;
+  color: var(--parchment);
+  text-align: center;
+  text-shadow: 0 0 18px rgba(244, 162, 74, 0.45);
+  word-break: break-word;
+}
+
+.btn-skip,
+.btn-mute,
+.btn-mic {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid rgba(168, 151, 122, 0.45);
+  border-radius: 999px;
+  padding: 0.3rem 1rem;
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.btn-skip:hover,
+.btn-mute:hover,
+.btn-mic:hover:not(:disabled) {
+  color: var(--parchment);
+  border-color: var(--parchment);
+}
+
+.btn-mic--hearing {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+/* ===== Candle level meter ===== */
+.candle svg {
+  width: 44px;
+  height: 99px;
+  display: block;
+}
+
+.candle-flame {
+  transform-origin: 20px 46px;
+  transition: transform 0.08s ease-out;
+}
+
+.candle-flame__outer {
+  fill: #f4a24a;
+  filter: drop-shadow(0 0 6px #f4a24a);
+}
+
+.candle-flame__inner {
+  fill: #fff1c9;
+}
+
+.candle-wick {
+  stroke: #2b2016;
+  stroke-width: 2;
+}
+
+.candle-wax {
+  fill: #e8d5a3;
+  opacity: 0.85;
+}
+
+.candle:not(.candle--lit) .candle-wax {
+  opacity: 0.4;
+}
+
+/* ===== Composer extras ===== */
+.composer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.telegram-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.telegram-input,
+.log-text {
+  font-variant-numeric: lining-nums;
+}
+
+.telegram-author {
+  margin-left: 0.4rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-style: italic;
+}
+
+.telegram-author--oracle {
+  color: var(--ember-glow);
+}
+
+.telegram-author--thinking {
+  color: var(--ember-glow);
+  animation: pulse-border 1.2s ease-in-out infinite;
+}
+
+/* ===== Oracle card ===== */
+.oracle-card {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid rgba(200, 96, 26, 0.3);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  line-height: 1.5;
+}
+
+.oracle-card--awake {
+  border-color: rgba(244, 162, 74, 0.7);
+  box-shadow: 0 0 30px rgba(244, 162, 74, 0.12);
+}
+
+.oracle-heading {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ember-glow);
+}
+
+.oracle-card strong {
+  color: var(--ember-glow);
+}
+
+.btn-oracle {
+  align-self: flex-start;
+  background: transparent;
+  color: var(--ember-glow);
+  border: 1px solid var(--ember-glow);
+  border-radius: 4px;
+  padding: 0.55rem 1.25rem;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.btn-oracle:hover:not(:disabled) {
+  background: rgba(244, 162, 74, 0.12);
+}
+
+.oracle-progress {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.oracle-progress__fill {
+  height: 100%;
+  background: linear-gradient(to right, var(--ember), var(--ember-glow));
+  transition: width 0.3s ease;
+}
+
+.oracle-detail {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+/* ===== How to test (collapsible) ===== */
+.how-to-test summary {
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ember-glow);
+}
+
+.how-to-test[open] summary {
+  margin-bottom: 1rem;
+}
+
+.circle-section {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planchette,
+  .candle-flame,
+  .telegram-author--thinking {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .board {
+    border-radius: 16px;
+  }
 }

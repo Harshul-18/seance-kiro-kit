@@ -153,8 +153,9 @@ function mergeAbbrevWithDigits(words: string[]): string[] {
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!;
     const next = words[i + 1];
-    // Single uppercase letter followed by a pure-digit token → merge
-    if (/^[A-Z]$/.test(word) && next !== undefined && /^\d+$/.test(next)) {
+    // Single uppercase letter followed by a digit token (which may carry trailing
+    // punctuation, e.g. "7,") → merge, so "TURBINE 7, NEED" becomes "T7, NEED".
+    if (/^[A-Z]$/.test(word) && next !== undefined && /^\d+[.,?!]*$/.test(next)) {
       result.push(word + next);
       i++; // consume next
     } else {

@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico'],
+      includeAssets: ['favicon.svg'],
       manifest: {
         name: 'Seance',
         short_name: 'Seance',
@@ -31,23 +31,18 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,mp3}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,mp3,woff,woff2}'],
+        // The oracle's library (the WebLLM chunk, "lib-*.js", ~6 MB) loads only when
+        // someone taps "Awaken the oracle", so it stays out of the precache and is
+        // cached on first use instead. WebLLM caches the model weights itself.
+        globIgnores: ['**/assets/lib-*.js'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            urlPattern: /\/assets\/lib-[^/]+\.js$/,
             handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              },
-              cacheableResponse: {
-                statuses: [0, 200]
-              }
-            }
-          }
-        ]
+            options: { cacheName: 'oracle-library', expiration: { maxEntries: 2 } },
+          },
+        ],
       }
     })
   ],

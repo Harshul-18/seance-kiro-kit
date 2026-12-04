@@ -23,12 +23,12 @@ Pure, deterministic, property-tested.
 **Confirmed ggwave JS API (from npm package `ggwave`):**
 - Import: `import ggwaveFactory from 'ggwave'`
 - Init: `const ggwave = await ggwaveFactory(); const instance = ggwave.init(ggwave.getDefaultParameters())`
-- Encode: `ggwave.encode(instance, text, ggwave.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST, 10)` → returns Float32Array waveform
-- Decode: `ggwave.decode(instance, samples)` → returns Uint8Array; decode to string with `new TextDecoder("utf-8").decode(result)`
+- Encode: `ggwave.encode(instance, text, ggwave.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST, 50)` → returns an **Int8Array holding the raw bytes of float32 samples**; view it as a Float32Array before playing
+- Decode: `ggwave.decode(instance, new Int8Array(float32Samples.buffer))` (an Int8Array view of the float samples, 1024 per call) → returns bytes; decode with `new TextDecoder("utf-8")`
 - **MAX_PAYLOAD = 140 bytes** (confirmed: `kMaxLengthVarible = 140` in ggwave.h; the npm package ships with this default)
 - **Protocol**: `GGWAVE_PROTOCOL_AUDIBLE_FAST` (protocol id 1, 40 freq steps, 6 frames/tx, 3 bytes/tx) — best balance of speed and reliability through air
 - `init()` after a user gesture: AudioContext, load ggwave WASM, create instance with sample rates matching the context.
-- `send(text)`: encode with AUDIBLE_FAST and volume 10, play through an AudioBufferSourceNode; resolve when playback ends.
+- `send(text)`: encode with AUDIBLE_FAST and volume 50 (10 was too quiet over the air), play through an AudioBufferSourceNode; resolve when playback ends.
 - `listen(onMessage, onLevel)`: getUserMedia with `{ echoCancellation: false, noiseSuppression: false, autoGainControl: false }`, ScriptProcessor/AudioWorklet feeding Float32 samples to ggwave decode; report RMS level for the candle.
 - `stop()`. Never listen and send at the same time on one device (pause listening while sending).
 
