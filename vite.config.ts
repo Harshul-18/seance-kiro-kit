@@ -2,6 +2,8 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vite'
 
+/// <reference types="vitest" />
+
 // https://vite.dev/config/
 export default defineConfig({
   base: '/seance-kiro-kit/',
@@ -50,5 +52,9 @@ export default defineConfig({
         ]
       }
     })
-  ]
+  ],
+  test: {
+    globals: true,
+    environment: 'node'
+  }
 })
