@@ -680,7 +680,7 @@ footer a:hover {
 }
 
 .board-reveal {
-  min-height: 3.5rem;
+  min-height: 1rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -890,5 +890,22 @@ footer a:hover {
 @media (max-width: 480px) {
   .board {
     border-radius: 16px;
+  }
+
+  .seance-root {
+    gap: 1.25rem;
+  }
+
+  .circle-section {
+    gap: 0.6rem;
+  }
+
+  .btn-circle {
+    padding: 0.6rem 1.1rem;
+  }
+
+  .candle svg {
+    width: 36px;
+    height: 81px;
   }
 }
