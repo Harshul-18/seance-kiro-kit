@@ -5,8 +5,11 @@
  * 1. Normalise: trim, collapse whitespace, transliterate accents, uppercase.
  * 2. Drop filler words; keep negations.
  * 3. Abbreviate common words.
- * 4. Sanitize: replace characters outside the allowed alphabet.
- * 5. Truncate at a word boundary to fit MAX_BODY.
+ * 3b. Merge single-letter abbreviations with adjacent digits ("T 7" → "T7").
+ * 4. Sanitize each token to remove disallowed characters.
+ * 5. Strip tokens that are purely punctuation (no alphanumerics) — idempotent.
+ * 6. If still empty after filtering, return empty string.
+ * 7. Truncate at a word boundary to fit MAX_BODY.
  *
  * Pure and deterministic — no browser APIs.
  */
@@ -106,6 +109,9 @@ const ABBREV_MAP: Record<string, string> = {
 // ---------------------------------------------------------------------------
 const ALLOWED_RE = /[^A-Z0-9 .,?!\-]/g;
 
+// A token is "purely punctuation" (no alphanumerics) — strip these for idempotency
+const HAS_ALNUM_RE = /[A-Z0-9]/;
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -137,15 +143,35 @@ function abbreviate(words: string[]): string[] {
   return words.map((w) => ABBREV_MAP[w] ?? w);
 }
 
+/**
+ * Merge single-letter abbreviations with immediately following pure-digit token.
+ * "T 7" → "T7", "H 30" → "H30".
+ * This is idempotent: "T7" is a single token with no space to split on.
+ */
+function mergeAbbrevWithDigits(words: string[]): string[] {
+  const result: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    const next = words[i + 1];
+    // Single uppercase letter followed by a pure-digit token → merge
+    if (/^[A-Z]$/.test(word) && next !== undefined && /^\d+$/.test(next)) {
+      result.push(word + next);
+      i++; // consume next
+    } else {
+      result.push(word);
+    }
+  }
+  return result;
+}
+
 /** Truncate token array so the joined result fits within maxLength, breaking at word boundaries. */
 function truncateToFit(words: string[], maxLength: number): string[] {
   if (words.length === 0) return [];
 
-  let result: string[] = [];
+  const result: string[] = [];
   let len = 0;
 
   for (const word of words) {
-    // Space separator before every word except the first
     const needed = result.length === 0 ? word.length : 1 + word.length;
     if (len + needed > maxLength) break;
     result.push(word);
@@ -153,6 +179,52 @@ function truncateToFit(words: string[], maxLength: number): string[] {
   }
 
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Core processing — extracted so it can be called on the already-normalised
+// output of a previous pass to verify idempotency.
+// ---------------------------------------------------------------------------
+function processWords(rawWords: string[]): string[] {
+  // Drop fillers, abbreviate
+  const afterDrop = dropFillers(rawWords);
+
+  // If ALL words were fillers, preserve the most meaningful non-empty abbreviation
+  // rather than falling back to raw (the raw fallback re-introduces fillers).
+  // We pick the first word that has an alphanumeric character, abbreviated if possible.
+  const words: string[] =
+    afterDrop.length > 0
+      ? abbreviate(afterDrop)
+      : (() => {
+          // Fallback: abbreviate all, then drop fillers again
+          const abbrevAll = abbreviate(rawWords);
+          const nonFiller = dropFillers(abbrevAll);
+          if (nonFiller.length > 0) return nonFiller;
+          // Last resort: all words are fillers even after abbreviation — return empty.
+          // Returning a filler word here would break idempotency (second pass drops it).
+          return [];
+        })();
+
+
+  // Sanitize each token
+  const clean = words
+    .map((w) => sanitize(w))
+    .filter((w) => w.length > 0);
+
+  // After sanitizing, some tokens like "I{" become "I" — which is a filler.
+  // Drop fillers AGAIN to ensure idempotency.
+  const afterSanitize = dropFillers(clean);
+
+  // Merge single-letter abbreviations with adjacent digits AFTER sanitize.
+  // This ensures idempotency: "B{ 0" → sanitize → ["B","0"] → merge → "B0".
+  const merged = mergeAbbrevWithDigits(afterSanitize);
+  // Strip tokens that are purely punctuation (no alphanumeric chars)
+  // This is the key idempotent fix: punctuation-only tokens like "," or "."
+  // that survive the first pass would cause filler-adjacent tokens to behave
+  // differently on the second pass.
+  const withAlnum = merged.filter((w) => HAS_ALNUM_RE.test(w));
+
+  return withAlnum;
 }
 
 // ---------------------------------------------------------------------------
@@ -170,27 +242,17 @@ function truncateToFit(words: string[], maxLength: number): string[] {
 export function telegram(text: string): string {
   if (!text || text.trim() === '') return '';
 
-  // Step 1: normalise
+  // Step 1: normalise — transliterate accents, uppercase, collapse whitespace
   let normalised = transliterateAccents(text);
-  normalised = normalised.toUpperCase().trim();
-  // Collapse all whitespace to single spaces
-  normalised = normalised.replace(/\s+/g, ' ');
+  normalised = normalised.toUpperCase().trim().replace(/\s+/g, ' ');
 
-  // Step 2 & 3: tokenise on spaces, drop fillers, abbreviate
+  // Step 2–5: tokenise and process
   const rawWords = normalised.split(' ');
-  const processed = abbreviate(dropFillers(rawWords));
+  const processed = processWords(rawWords);
 
-  // If all words were filler, keep the original words abbreviated (don't return empty)
-  const words = processed.length > 0 ? processed : abbreviate(rawWords);
+  if (processed.length === 0) return '';
 
-  // Step 4: sanitize each token to remove disallowed characters
-  const cleanWords = words
-    .map((w) => sanitize(w))
-    .filter((w) => w.length > 0);
-
-  // Step 5: truncate at word boundary
-  const fitted = truncateToFit(cleanWords, MAX_BODY);
-  const result = fitted.join(' ');
-
-  return result;
+  // Step 7: truncate at word boundary
+  const fitted = truncateToFit(processed, MAX_BODY);
+  return fitted.join(' ');
 }

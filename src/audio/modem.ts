@@ -89,7 +89,7 @@ export async function send(text: string): Promise<void> {
     ggwaveInstance,
     text,
     ggwaveModule.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST,
-    10 // volume
+    50 // volume
   );
 
   // FIX #2: Convert Int8Array to Float32Array
