@@ -17,11 +17,19 @@ Pure, deterministic, property-tested.
 ## Oracle (`ai/oracle.ts`)
 - `awaken(onProgress)` loads the WebLLM model (progress bar on screen; cached for later).
 - `shorten(text)`: system prompt "Rewrite the message as a terse telegram, max N characters, uppercase, keep all numbers, names and places, no new facts. Output the telegram only." Temperature 0.2, max tokens small. Then `telegram.sanitize` + validation (R3.3, R3.5); fall back on any failure or a 10 s timeout.
+- **Confirmed smallest model**: `Qwen2.5-0.5B-Instruct-q4f16_1-MLC` (~0.5B q4, available in `@mlc-ai/web-llm` prebuiltAppConfig). Falls back to Llama-3.2-1B-Instruct-q4f16_1-MLC if needed.
 
 ## Modem (`audio/modem.ts`)
+**Confirmed ggwave JS API (from npm package `ggwave`):**
+- Import: `import ggwaveFactory from 'ggwave'`
+- Init: `const ggwave = await ggwaveFactory(); const instance = ggwave.init(ggwave.getDefaultParameters())`
+- Encode: `ggwave.encode(instance, text, ggwave.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST, 10)` → returns Float32Array waveform
+- Decode: `ggwave.decode(instance, samples)` → returns Uint8Array; decode to string with `new TextDecoder("utf-8").decode(result)`
+- **MAX_PAYLOAD = 140 bytes** (confirmed: `kMaxLengthVarible = 140` in ggwave.h; the npm package ships with this default)
+- **Protocol**: `GGWAVE_PROTOCOL_AUDIBLE_FAST` (protocol id 1, 40 freq steps, 6 frames/tx, 3 bytes/tx) — best balance of speed and reliability through air
 - `init()` after a user gesture: AudioContext, load ggwave WASM, create instance with sample rates matching the context.
-- `send(text)`: encode with the chosen protocol and volume, play through an AudioBufferSourceNode; resolve when playback ends.
-- `listen(onMessage, onLevel)`: getUserMedia with all processing off, ScriptProcessor/AudioWorklet feeding samples to ggwave decode; report RMS level for the candle.
+- `send(text)`: encode with AUDIBLE_FAST and volume 10, play through an AudioBufferSourceNode; resolve when playback ends.
+- `listen(onMessage, onLevel)`: getUserMedia with `{ echoCancellation: false, noiseSuppression: false, autoGainControl: false }`, ScriptProcessor/AudioWorklet feeding Float32 samples to ggwave decode; report RMS level for the candle.
 - `stop()`. Never listen and send at the same time on one device (pause listening while sending).
 
 ## Board (`ui/Board.tsx`)

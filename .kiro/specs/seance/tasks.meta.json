@@ -6,6 +6,54 @@
         "executionId": "c9e1e800-5528-449f-93dd-c988629d5650",
         "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
         "timestamp": 1796371892366
+      },
+      {
+        "executionId": "c9e1e800-5528-449f-93dd-c988629d5650",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796372617339
+      }
+    ],
+    "2. `core/frame.ts` + property tests (round trip, mutation detection). _(R1, R2)_": [
+      {
+        "executionId": "08e59289-7dfb-493d-86dd-55def4b00cb1",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796372728819
+      },
+      {
+        "executionId": "08e59289-7dfb-493d-86dd-55def4b00cb1",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796372903218
+      }
+    ],
+    "3. `core/telegram.ts` (rule-based) + property tests (alphabet, length, idempotent, numbers kept). _(R3.2)_": [
+      {
+        "executionId": "08e59289-7dfb-493d-86dd-55def4b00cb1",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796372905766
+      },
+      {
+        "executionId": "08e59289-7dfb-493d-86dd-55def4b00cb1",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796373042966
+      }
+    ],
+    "4. `audio/modem.ts` with ggwave: confirm API and payload limit, set `MAX_PAYLOAD`; send and listen with processing off; level meter. Manual test: phone sends, laptop receives. _(R1, R2)_": [
+      {
+        "executionId": "08e59289-7dfb-493d-86dd-55def4b00cb1",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796373145534
+      },
+      {
+        "executionId": "08e59289-7dfb-493d-86dd-55def4b00cb1",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796373344316
+      }
+    ],
+    "5. Minimal UI wiring: composer → telegram preview → Summon; Open the circle → received text in the log. **Checkpoint: the end-to-end demo works between two devices.**": [
+      {
+        "executionId": "08e59289-7dfb-493d-86dd-55def4b00cb1",
+        "chatSessionId": "sess_bb54649d-c984-422a-93c9-47a8fcb7d42c",
+        "timestamp": 1796373347016
       }
     ]
   }
