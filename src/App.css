@@ -1,0 +1,188 @@
+/* ===== Reset & Base ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #0d0a07;
+  --surface: #1a1510;
+  --parchment: #e8d5a3;
+  --ember: #c8601a;
+  --ember-glow: #f4a24a;
+  --text-muted: #8a7a60;
+  --radius: 8px;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--parchment);
+  font-family: var(--font-serif);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ===== Root Layout ===== */
+.seance-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.5rem;
+  padding: 3rem 1.5rem 2rem;
+  max-width: 640px;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* ===== Candle Glow ===== */
+.candle-glow {
+  position: fixed;
+  top: -20%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 600px;
+  height: 400px;
+  background: radial-gradient(
+    ellipse at center top,
+    rgba(200, 96, 26, 0.18) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+  animation: flicker 4s ease-in-out infinite alternate;
+}
+
+@keyframes flicker {
+  0% {
+    opacity: 0.6;
+    transform: translateX(-50%) scale(1);
+  }
+  33% {
+    opacity: 0.9;
+    transform: translateX(-49%) scale(1.03);
+  }
+  66% {
+    opacity: 0.75;
+    transform: translateX(-51%) scale(0.97);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translateX(-50%) scale(1.01);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .candle-glow {
+    animation: none;
+  }
+}
+
+/* ===== Header ===== */
+header {
+  text-align: center;
+}
+
+.seance-title {
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  color: var(--parchment);
+  text-shadow:
+    0 0 20px var(--ember-glow),
+    0 0 40px var(--ember);
+}
+
+.seance-subtitle {
+  font-size: 0.9rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
+}
+
+/* ===== Greeting ===== */
+.spirits-greeting {
+  text-align: center;
+}
+
+.spirits-text {
+  font-size: clamp(1.6rem, 5vw, 2.5rem);
+  color: var(--ember-glow);
+  text-shadow: 0 0 12px var(--ember);
+  margin-bottom: 0.75rem;
+}
+
+.spirits-hint {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ===== How to Test Card ===== */
+.how-to-test {
+  background: var(--surface);
+  border: 1px solid rgba(200, 96, 26, 0.3);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  width: 100%;
+}
+
+.how-to-test h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ember-glow);
+  margin-bottom: 1rem;
+}
+
+.how-to-test ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.how-to-test li {
+  font-size: 0.9rem;
+  color: var(--parchment);
+  padding-left: 1.25rem;
+  position: relative;
+  line-height: 1.5;
+}
+
+.how-to-test li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: var(--ember);
+}
+
+.how-to-test strong {
+  color: var(--ember-glow);
+}
+
+/* ===== Footer ===== */
+footer {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+footer a {
+  color: var(--ember-glow);
+  text-decoration: none;
+}
+
+footer a:hover {
+  text-decoration: underline;
+}
