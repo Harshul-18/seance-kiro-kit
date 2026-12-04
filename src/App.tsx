@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import './App.css';
 import { Composer } from './ui/Composer';
 import { Log } from './ui/Log';
@@ -21,10 +21,17 @@ function App() {
   const [level, setLevel] = useState(0);
   const [spiritsUncluar, setSpiritsUnclear] = useState(false);
   const [lastReceivedText, setLastReceivedText] = useState<string | null>(null);
+  const [micError, setMicError] = useState<string | null>(null);
 
   const msgIdRef = useRef(0);
   const modemInitialised = useRef(false);
   const recentMessages = useRef<RecentMessage[]>([]);
+  const circleOpenRef = useRef(circleOpen); // FIX #6: Track circleOpen in a ref
+
+  // FIX #6: Keep ref in sync with state
+  useEffect(() => {
+    circleOpenRef.current = circleOpen;
+  }, [circleOpen]);
 
   // Ensure modem is initialized (call once after user gesture)
   const ensureModem = useCallback(async () => {
@@ -73,16 +80,23 @@ function App() {
     setLog((prev) => [...prev, { text: body, direction: 'received', time: new Date() }]);
   }, []);
 
+  const handleError = useCallback((error: string) => {
+    setMicError(error);
+    setTimeout(() => setMicError(null), 6000);
+  }, []);
+
   const handleOpenCircle = useCallback(async () => {
     try {
+      setMicError(null);
       await ensureModem();
       setCircleOpen(true);
       setStatus('listening');
-      modem.listen({ onMessage: handleMessage, onLevel: handleLevel });
+      modem.listen({ onMessage: handleMessage, onLevel: handleLevel, onError: handleError });
     } catch (err) {
       console.error('Failed to open circle:', err);
+      setMicError('Failed to access microphone');
     }
-  }, [ensureModem, handleMessage, handleLevel]);
+  }, [ensureModem, handleMessage, handleLevel, handleError]);
 
   const handleCloseCircle = useCallback(() => {
     modem.stop();
@@ -115,10 +129,11 @@ function App() {
       } catch (err) {
         console.error('Summon failed:', err);
       } finally {
-        setStatus(circleOpen ? 'listening' : 'silent');
+        // FIX #6: Use ref to get current circleOpen state (not stale closure)
+        setStatus(circleOpenRef.current ? 'listening' : 'silent');
       }
     },
-    [ensureModem, circleOpen]
+    [ensureModem]
   );
 
   const statusLabel = {
@@ -148,6 +163,13 @@ function App() {
           {statusLabel}
         </div>
       </header>
+
+      {/* Microphone error */}
+      {micError && (
+        <div className="mic-error" role="alert" aria-live="assertive">
+          {micError}
+        </div>
+      )}
 
       {/* Received text banner */}
       {lastReceivedText && (

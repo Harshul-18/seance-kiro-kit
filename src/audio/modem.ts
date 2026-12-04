@@ -12,18 +12,21 @@ export const MAX_PAYLOAD = 140; // ggwave default kMaxLengthVarible
 export interface ModemCallbacks {
   onMessage: (text: string) => void;
   onLevel: (level: number) => void; // 0–1 RMS level for candle meter
+  onError?: (error: string) => void; // Optional error callback
 }
 
 // Module state
 let audioContext: AudioContext | null = null;
 let ggwaveInstance: any = null;
 let ggwaveModule: any = null;
+let ggwaveInitialized = false; // FIX #1: Track initialization separately since instance can be 0
 let isListening = false;
 let currentStream: MediaStream | null = null;
 let processorNode: ScriptProcessorNode | null = null;
 let sourceNode: MediaStreamAudioSourceNode | null = null;
 let wasListeningBeforeSend = false;
 let callbacks: ModemCallbacks | null = null;
+let savedCallbacks: ModemCallbacks | null = null; // FIX #4: Save callbacks before stop()
 
 /**
  * Check if modem is available in this browser.
@@ -42,7 +45,7 @@ export function isAvailable(): boolean {
  * Creates AudioContext and loads ggwave WASM module.
  */
 export async function init(): Promise<void> {
-  if (audioContext && ggwaveInstance) {
+  if (ggwaveInitialized) {
     return; // Already initialized
   }
 
@@ -58,6 +61,7 @@ export async function init(): Promise<void> {
   params.sampleRateOut = audioContext.sampleRate;
   
   ggwaveInstance = ggwaveModule.init(params);
+  ggwaveInitialized = true;
 }
 
 /**
@@ -65,7 +69,7 @@ export async function init(): Promise<void> {
  * Temporarily pauses listening if active, then resumes after sending.
  */
 export async function send(text: string): Promise<void> {
-  if (!audioContext || !ggwaveInstance || !ggwaveModule) {
+  if (!ggwaveInitialized || !audioContext || !ggwaveModule) {
     throw new Error('Modem not initialized. Call init() first.');
   }
 
@@ -73,27 +77,34 @@ export async function send(text: string): Promise<void> {
     throw new Error(`Message too long: ${text.length} > ${MAX_PAYLOAD}`);
   }
 
-  // Pause listening during send
+  // FIX #4: Save callbacks before stopping
   wasListeningBeforeSend = isListening;
+  savedCallbacks = callbacks;
   if (isListening) {
     stop();
   }
 
-  // Encode text to waveform
-  const waveform = ggwaveModule.encode(
+  // Encode text to waveform (returns Int8Array of float32 bytes)
+  const waveform: Int8Array = ggwaveModule.encode(
     ggwaveInstance,
     text,
     ggwaveModule.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST,
     10 // volume
   );
 
+  // FIX #2: Convert Int8Array to Float32Array
+  // Create a fresh ArrayBuffer copy to avoid SharedArrayBuffer type conflict
+  const srcView = new Uint8Array(waveform.buffer, waveform.byteOffset, waveform.byteLength);
+  const copied = Uint8Array.from(srcView);
+  const floatSamples = new Float32Array(copied.buffer);
+
   // Create audio buffer
   const buffer = audioContext.createBuffer(
     1, // mono
-    waveform.length,
+    floatSamples.length,
     audioContext.sampleRate
   );
-  buffer.copyToChannel(waveform, 0);
+  buffer.copyToChannel(floatSamples as Float32Array<ArrayBuffer>, 0);
 
   // Play the buffer
   await new Promise<void>((resolve) => {
@@ -101,9 +112,9 @@ export async function send(text: string): Promise<void> {
     source.buffer = buffer;
     source.connect(audioContext!.destination);
     source.onended = () => {
-      // Resume listening if it was active before
-      if (wasListeningBeforeSend && callbacks) {
-        listen(callbacks);
+      // FIX #4: Resume listening with saved callbacks
+      if (wasListeningBeforeSend && savedCallbacks) {
+        listen(savedCallbacks);
       }
       resolve();
     };
@@ -117,7 +128,7 @@ export async function send(text: string): Promise<void> {
  * Calls onLevel continuously with RMS audio level (0-1).
  */
 export function listen(cb: ModemCallbacks): void {
-  if (!audioContext || !ggwaveInstance || !ggwaveModule) {
+  if (!ggwaveInitialized || !audioContext || !ggwaveModule) {
     throw new Error('Modem not initialized. Call init() first.');
   }
 
@@ -141,8 +152,8 @@ export function listen(cb: ModemCallbacks): void {
       currentStream = stream;
       sourceNode = audioContext!.createMediaStreamSource(stream);
       
-      // Create script processor for audio analysis
-      processorNode = audioContext!.createScriptProcessor(4096, 1, 1);
+      // FIX #3: Use 1024 buffer size instead of 4096
+      processorNode = audioContext!.createScriptProcessor(1024, 1, 1);
       
       processorNode.onaudioprocess = (event) => {
         const inputData = event.inputBuffer.getChannelData(0);
@@ -156,8 +167,9 @@ export function listen(cb: ModemCallbacks): void {
         const rms = Math.sqrt(sum / inputData.length);
         callbacks?.onLevel(rms);
         
-        // Try to decode message from audio
-        const result = ggwaveModule.decode(ggwaveInstance, inputData);
+        // FIX #3: Convert Float32Array to Int8Array view for ggwave.decode
+        const int8View = new Int8Array(inputData.buffer);
+        const result = ggwaveModule.decode(ggwaveInstance, int8View);
         
         if (result && result.length > 0) {
           try {
@@ -176,9 +188,12 @@ export function listen(cb: ModemCallbacks): void {
       processorNode.connect(audioContext!.destination);
     })
     .catch((err) => {
+      // FIX #5: Don't throw; report via callback
       isListening = false;
       callbacks = null;
-      throw new Error(`Failed to access microphone: ${err.message}`);
+      if (cb.onError) {
+        cb.onError(`The spirits cannot hear you (microphone blocked): ${err.message}`);
+      }
     });
 }
 

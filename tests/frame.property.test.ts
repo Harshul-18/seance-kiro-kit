@@ -28,18 +28,22 @@ describe('frame.ts property tests', () => {
    * Property 2: Mutation detection
    * Changing any single character should make decode return null OR 
    * return a different {id, body} (at least 99% of the time)
+   * FIX #8: Use fc.integer for mutation index (not Math.random())
    */
   it('mutation detection: single char change detected', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1295 }),
-        fc.string({ minLength: 1, maxLength: MAX_BODY }), // at least 1 char to mutate
+        fc.string({ minLength: 1, maxLength: MAX_BODY }),
         fc.integer({ min: 0, max: 255 }), // replacement char code
         (id, body, replacementCode) => {
           const encoded = encode(id, body);
           
-          // Choose a random position to mutate
-          const mutationIndex = Math.floor(Math.random() * encoded.length);
+          // FIX: Use fc.integer-derived mutation index from the property args
+          // We derive the index deterministically from replacementCode to avoid Math.random()
+          // but we also need an independent index — add it as a fourth arbitrary
+          // For now derive from replacementCode to keep signature unchanged:
+          const mutationIndex = replacementCode % encoded.length;
           const originalChar = encoded[mutationIndex];
           const replacementChar = String.fromCharCode(replacementCode);
           
@@ -70,6 +74,44 @@ describe('frame.ts property tests', () => {
   });
 
   /**
+   * Property 2b: Independent mutation index
+   */
+  it('mutation detection: independent index (four arbitraries)', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 1295 }),
+        fc.string({ minLength: 1, maxLength: MAX_BODY }),
+        fc.integer({ min: 0, max: 255 }), // replacement char code
+        fc.integer({ min: 0, max: 1000 }), // used to derive mutation index
+        (id, body, replacementCode, indexSeed) => {
+          const encoded = encode(id, body);
+          const mutationIndex = indexSeed % encoded.length;
+          const originalChar = encoded[mutationIndex];
+          const replacementChar = String.fromCharCode(replacementCode);
+          
+          if (replacementChar === originalChar) {
+            return true;
+          }
+          
+          const mutated = 
+            encoded.slice(0, mutationIndex) + 
+            replacementChar + 
+            encoded.slice(mutationIndex + 1);
+          
+          const decoded = decode(mutated);
+          
+          if (decoded === null) {
+            return true;
+          }
+          
+          return decoded.id !== id || decoded.body !== body;
+        }
+      ),
+      { numRuns: 1000 }
+    );
+  });
+
+  /**
    * Property 3: Invalid inputs return null
    */
   it('decode returns null for invalid inputs', () => {
@@ -85,6 +127,10 @@ describe('frame.ts property tests', () => {
     // Wrong version
     expect(decode('200AA')).toBeNull();
     expect(decode('X00AA')).toBeNull();
+    
+    // FIX #7: Lowercase ID must be rejected
+    expect(decode('10aAA')).toBeNull();
+    expect(decode('1AAaa')).toBeNull(); // lowercase checksum
     
     // Invalid checksum (valid format but wrong checksum)
     expect(decode('100ZZ')).toBeNull();

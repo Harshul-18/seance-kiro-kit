@@ -68,6 +68,14 @@ export function decode(frame: string): { id: number; body: string } | null {
   const checksumStr = frame.slice(-2);
   const body = frame.slice(3, -2);
   
+  // FIX #7: Validate that ID and checksum are uppercase base36 exactly
+  if (!/^[0-9A-Z]{2}$/.test(idStr)) {
+    return null;
+  }
+  if (!/^[0-9A-Z]{2}$/.test(checksumStr)) {
+    return null;
+  }
+  
   // Parse ID
   const id = parseInt(idStr, BASE36_RADIX);
   if (isNaN(id) || id < 0 || id >= CHECKSUM_MOD) {

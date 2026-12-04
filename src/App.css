@@ -565,3 +565,16 @@ footer a:hover {
     grid-row: 2;
   }
 }
+
+/* ===== Microphone Error ===== */
+.mic-error {
+  width: 100%;
+  text-align: center;
+  font-style: italic;
+  color: var(--ember);
+  font-size: 0.9rem;
+  padding: 0.75rem;
+  border: 1px dashed rgba(200, 96, 26, 0.6);
+  border-radius: var(--radius);
+  animation: fade-in 0.3s ease;
+}
